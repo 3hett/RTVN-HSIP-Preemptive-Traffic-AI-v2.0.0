@@ -1,0 +1,9 @@
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pt
+raw_video/
+outputs/temp_raw.mp4
+.DS_Store
+Thumbs.db

@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ATMS Corridor Console | RTVN &amp; HSIP</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-code">ATMS</div>
+        <div>
+          <div class="brand-title">RTVN &amp; HSIP</div>
+          <div class="brand-sub">Corridor Analytics Plug-In</div>
+        </div>
+      </div>
+
+      <div class="nav-section-label">OPERATIONS</div>
+      <nav class="side-nav">
+        <button class="nav-item active" data-view="corridor">Corridor Monitor</button>
+        <button class="nav-item" data-view="vehicles">Vehicle Event Log</button>
+        <button class="nav-item" data-view="patrol">Patrol &amp; VMS Dispatch</button>
+        <button class="nav-item" data-view="fleet">AIS-140 Fleet Portal</button>
+        <button class="nav-item" data-view="audit">Evidence &amp; Calibration</button>
+      </nav>
+
+      <div class="sidebar-meta">
+        <div class="meta-row"><span>Feed Source</span><strong id="metaSource">--</strong></div>
+        <div class="meta-row"><span>Geometry</span><strong id="metaGeometry">6 Lanes · 23×60 m</strong></div>
+        <div class="meta-row"><span>Speed Limit</span><strong id="metaLimit">--</strong></div>
+        <div class="meta-row"><span>Night Clarity</span><strong id="metaClarity">--</strong></div>
+      </div>
+    </aside>
+
+    <div class="workspace">
+      <header class="header-bar">
+        <div>
+          <h1 id="headerCorridor">Ahmedabad 6-Lane Highway Corridor</h1>
+          <div class="header-sub">RLVD / ANPR Camera Software Integration · IRC:35 / IRC:73 · BSA 2023 Sec. 63</div>
+        </div>
+        <div class="header-controls">
+          <div class="control-group">
+            <label for="weatherSelect">Pavement Condition</label>
+            <select id="weatherSelect">
+              <option value="DRY">Dry Asphalt (f = 0.35)</option>
+              <option value="MONSOON">Wet / Monsoon Advisory (f = 0.18)</option>
+            </select>
+          </div>
+          <div class="status-chip" id="systemStatus">SYSTEM READY</div>
+        </div>
+      </header>
+
+      <section class="metrics-grid">
+        <div class="metric-box"><span class="m-label">Tracked Vehicles (L1–L6)</span><span class="m-value" id="mTotal">--</span><span class="m-sub" id="mLaneSplit">Per-lane telemetry active</span></div>
+        <div class="metric-box"><span class="m-label">SSM Near-Miss Conflicts</span><span class="m-value val-red" id="mSsm">--</span><span class="m-sub">TTC &lt; 2.2s · DRAC &gt; 3.2 · THW &lt; 0.85s</span></div>
+        <div class="metric-box"><span class="m-label">Tier-A Citations / Demerits</span><span class="m-value val-amber" id="mCitations">--</span><span class="m-sub" id="mCitationSub">Dual-zone verified</span></div>
+        <div class="metric-box"><span class="m-label">Tier-B Deferred (&#8377;0 Fine)</span><span class="m-value val-blue" id="mDeferred">--</span><span class="m-sub">Low-certainty safety gate</span></div>
+        <div class="metric-box"><span class="m-label">HSIP Patrol Alerts</span><span class="m-value val-red" id="mPatrol">--</span><span class="m-sub">Upstream units 3.2–3.4 km ahead</span></div>
+        <div class="metric-box"><span class="m-label">IRC:73 Stopping Distance</span><span class="m-value" id="mSsd">--</span><span class="m-sub" id="mSsdSub">Dry baseline</span></div>
+      </section>
+
+      <section id="view-corridor" class="view-pane active">
+        <div class="split-2col">
+          <div class="card">
+            <div class="card-head"><h2>Calibrated 6-Lane Video Stream</h2><span class="mono-tag">1280×720 · H.264</span></div>
+            <div class="video-frame">
+              <video id="trafficVideo" controls playsinline muted><source src="outputs/annotated_ahmedabad_night.mp4" type="video/mp4" /></video>
+              <div id="videoFallback" class="empty-state hidden">Processed video not found. Double-click <code>run_all.bat</code> (Option 2 then Option 3) to generate <code>outputs/annotated_ahmedabad_night.mp4</code>.</div>
+            </div>
+            <div class="vms-panel">
+              <div class="vms-label-row"><span>ROADSIDE VARIABLE MESSAGE SIGN (VMS-01)</span><span class="mono-tag">ACTIVE OUTPUT</span></div>
+              <div class="vms-board" id="vmsText">CORRIDOR ACTIVE — OBSERVE SPEED LIMIT &amp; LANE DISCIPLINE</div>
+            </div>
+          </div>
+
+          <div class="stack-col">
+            <div class="card">
+              <div class="card-head"><h2>6-Lane Spatial Conflict Map (Ground Plane)</h2><span class="mono-tag">CW-A (L1–L3) | CW-B (L4–L6)</span></div>
+              <canvas id="spatialCanvas" width="480" height="235"></canvas>
+              <div class="legend-row">
+                <span><i class="dot dot-red"></i>Critical SSM / HSIP</span>
+                <span><i class="dot dot-amber"></i>Tier-A Violation</span>
+                <span><i class="dot dot-blue"></i>Tier-B Risk Analytics</span>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><h2>Corridor Speed &amp; Conflict Profile</h2><span class="mono-tag" id="deviceTag">Edge Inference</span></div>
+              <canvas id="timelineCanvas" width="480" height="145"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="card mt-12">
+          <div class="card-head"><h2>Priority Behavioral Alerts (Click Row to Inspect &amp; Seek Video)</h2><button class="btn-outline" id="openFullLogBtn">Open Full 6-Lane Vehicle Log</button></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Time</th><th>Track Ref</th><th>Lane</th><th>Class</th><th>Speed (Z1 &rarr; Z2)</th><th>Behaviors / SSMs</th><th>Certainty</th><th>Action Tier</th><th>Penalty</th></tr></thead>
+              <tbody id="priorityTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="view-vehicles" class="view-pane">
+        <div class="split-log">
+          <div class="card">
+            <div class="card-head">
+              <h2>All Tracked Vehicles (L1–L6)</h2>
+              <div class="filter-bar">
+                <select id="laneFilter"><option value="ALL">All Lanes (L1–L6)</option><option value="L1">Lane L1</option><option value="L2">Lane L2</option><option value="L3">Lane L3</option><option value="L4">Lane L4</option><option value="L5">Lane L5</option><option value="L6">Lane L6</option></select>
+                <select id="tierFilter"><option value="ALL">All Tiers</option><option value="LEVEL_3_HSIP_PATROL">Level 3 — HSIP Patrol</option><option value="LEVEL_2_ECHALLAN">Level 2 — e-Challan</option><option value="TIER_B_ANALYTICS_ONLY">Tier B — Analytics Only</option><option value="LEVEL_1_RECTIFIED">Level 1 — Rectified</option><option value="COMPLIANT">Compliant</option></select>
+              </div>
+            </div>
+            <div class="table-wrap tall">
+              <table>
+                <thead><tr><th>Time</th><th>Track Ref</th><th>Lane</th><th>Class</th><th>Peak Speed</th><th>SDLP</th><th>Min TTC / THW</th><th>Certainty</th><th>Tier</th></tr></thead>
+                <tbody id="fullTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="card inspector-card">
+            <div class="card-head"><h2>Vehicle Kinematic Inspector</h2><span class="mono-tag" id="inspId">SELECT ROW</span></div>
+            <div id="inspectorBody" class="inspector-body"><p class="muted-note">Select any vehicle record from the table to view full multi-zone speed, lane-change kinematics, SSM values, enforcement status, and BSA 2023 hash.</p></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="view-patrol" class="view-pane">
+        <div class="split-2col">
+          <div class="card"><div class="card-head"><h2>Upstream Patrol Unit Dispatch Queue (3–5 km Ahead)</h2><span class="mono-tag">HSIP PROTOCOL</span></div><div id="patrolList" class="stack-list"></div></div>
+          <div class="card"><div class="card-head"><h2>Roadside VMS Message History</h2><span class="mono-tag">SMART CITY GANTRY</span></div><div id="vmsLogList" class="stack-list"></div></div>
+        </div>
+      </section>
+
+      <section id="view-fleet" class="view-pane">
+        <div class="card">
+          <div class="card-head"><h2>AIS-140 Public Transport, School Bus &amp; Commercial Freight Alerts</h2><span class="mono-tag">COMMERCIAL TELEMATICS API</span></div>
+          <p class="section-desc">Integrates with mandatory AIS-140 GPS/VLT units on municipal buses (BRTS/AMTS), school vans, and commercial trucks to push real-time safety advisories to fleet depots and opt-in cabin alert hardware.</p>
+          <div id="fleetList" class="fleet-grid"></div>
+        </div>
+        <div class="card mt-12">
+          <div class="card-head"><h2>Phased Municipal Rollout Architecture</h2></div>
+          <div class="phase-grid">
+            <div class="phase-box"><div class="phase-code">PHASE 1 · SHADOW AUDIT (DAYS 1–90)</div><h3>Existing Camera Plug-In &amp; Validation</h3><p>Read-only software deployment on existing municipal RLVD/SASA feeds. Benchmarks speed accuracy against calibrated police Doppler radar and generates 6-lane SSM black-spot reports.</p></div>
+            <div class="phase-box"><div class="phase-code">PHASE 2 · ACTIVE OPERATIONS</div><h3>VMS, Patrol &amp; AIS-140 Integration</h3><p>Connects corridor telemetry to existing roadside VMS boards, upstream PCR patrol terminals, BRTS/school bus depot dashboards, and the standard e-Challan contestation queue.</p></div>
+            <div class="phase-box"><div class="phase-code">PHASE 3 · FUTURE EXPANSION</div><h3>Connected Vehicle (V2I) Broadcast</h3><p>Standardized telemetry webhook ready for vehicle-to-infrastructure adoption as OEM connected-vehicle standards scale nationwide.</p></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="view-audit" class="view-pane">
+        <div class="split-2col">
+          <div class="card">
+            <div class="card-head"><h2>BSA 2023 Sec. 63 Integrity Verification</h2><span class="mono-tag">SHA-256</span></div>
+            <div class="audit-panel">
+              <div id="auditRecordMeta" class="mono-block">Loading flagged record...</div>
+              <div class="btn-row"><button class="btn-primary" id="btnVerify">Verify Stored Digest</button><button class="btn-danger" id="btnTamper">Simulate +1.0 km/h Alteration</button></div>
+              <div id="auditOutput" class="mono-block muted-block">Run verification to validate tamper-evident record hash.</div>
+            </div>
+            <div class="card-head mt-12"><h2>Recent Cryptographic Evidence Entries</h2></div>
+            <div id="hashList" class="stack-list"></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>Calibration Parameters &amp; Validation Boundaries</h2><span class="mono-tag">TECHNICAL DISCLOSURE</span></div>
+            <table class="kv-table" id="calibKvTable"></table>
+            <div class="validation-notes">
+              <h3>Field Validation Protocol</h3>
+              <ul>
+                <li><strong>Monocular Speed Tolerance:</strong> Perspective homography carries expected &plusmn;4–6 km/h jitter; a +6.0 km/h statutory tolerance buffer is enforced before any Tier-A citation trigger.</li>
+                <li><strong>Optical ANPR Integration:</strong> Wide-angle mobile footage captures vehicle kinematics across all 6 lanes; production municipal deployment pairs directly with dedicated IR-illuminated ANPR gantry feeds.</li>
+                <li><strong>Pilot KPIs:</strong> (1) Speed MAE validation against certified Doppler radar, (2) 30-day nighttime false-positive rate audit, and (3) Downstream compliance lift across VMS-equipped corridors.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+  <script src="outputs/telemetry_data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
