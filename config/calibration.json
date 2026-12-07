@@ -1,0 +1,29 @@
+{
+  "corridor_name": "Ahmedabad 6-Lane Highway Corridor (Night)",
+  "frame_width": 1280,
+  "frame_height": 720,
+  "src_pixels": [
+    [
+      503.0,
+      20.0
+    ],
+    [
+      691.0,
+      12.0
+    ],
+    [
+      1268.0,
+      479.0
+    ],
+    [
+      4.0,
+      422.0
+    ]
+  ],
+  "road_width_m": 23.0,
+  "median_width_m": 2.0,
+  "road_length_m": 60.0,
+  "num_lanes": 6,
+  "posted_speed_limit_kmh": 70.0,
+  "heavy_vehicle_limit_kmh": 60.0
+}
